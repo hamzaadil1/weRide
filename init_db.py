@@ -9,23 +9,22 @@ import sys
 sys.path.append(os.path.dirname(os.path.abspath(__file__)))
 
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
 from datetime import datetime
 import random
 from dotenv import load_dotenv
 
 load_dotenv()
 
+# Import the db instance and models from the main app
+from db.models import db, User, Driver, Ride, RideOffer, RideTracking, Rating
+
 # Create a minimal Flask app for database operations
 app = Flask(__name__)
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('SQLALCHEMY_DATABASE_URI', 'sqlite:///weride.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-db = SQLAlchemy(app)
-
-# Import models after db initialization
-sys.path.insert(0, 'db')
-from models import User, Driver, Ride, RideOffer, RideTracking, Rating
+# Initialize the db with our app
+db.init_app(app)
 
 def init_database():
     """Initialize database with sample data"""

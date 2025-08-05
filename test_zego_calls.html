@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ZegoCloud AI Call Test</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; background: #f0f2f5; }
+        .container { max-width: 800px; margin: 0 auto; }
+        .test-card { background: white; padding: 20px; margin: 20px 0; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1); }
+        .call-btn { padding: 15px 30px; margin: 10px; background: #007bff; color: white; border: none; border-radius: 5px; cursor: pointer; font-size: 16px; }
+        .call-btn:hover { background: #0056b3; }
+        .call-btn.arrival { background: #28a745; }
+        .call-btn.safety { background: #ffc107; color: #212529; }
+        .call-btn.feedback { background: #6f42c1; }
+        .call-btn.cancel { background: #dc3545; }
+        .output { background: #f8f9fa; padding: 15px; border-radius: 5px; margin-top: 15px; font-family: monospace; }
+        .phone-input { padding: 10px; margin: 10px 0; border: 1px solid #ddd; border-radius: 5px; width: 300px; }
+        .zego-interface { background: #e8f4fd; padding: 20px; border-radius: 10px; margin-top: 20px; border: 2px solid #007bff; }
+        .live-call { background: #d4edda; border: 2px solid #155724; }
+        .call-status { font-weight: bold; font-size: 18px; margin: 10px 0; }
+        .message-display { background: white; padding: 15px; border-radius: 5px; margin: 10px 0; border-left: 4px solid #007bff; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🚗 WeRide AI - ZegoCloud Call Testing</h1>
+        
+        <div class="test-card">
+            <h2>📞 Test AI Calling Functions</h2>
+            <p>Click any button below to trigger a ZegoCloud AI call to your phone number.</p>
+            
+            <input type="text" id="phoneNumber" class="phone-input" 
+                   placeholder="Phone Number" value="+923295029168">
+            
+            <div>
+                <button class="call-btn arrival" onclick="testCall('arrival')">
+                    🚗 Driver Arrival Call
+                </button>
+                <button class="call-btn safety" onclick="testCall('safety')">
+                    🚨 Safety Alert Call
+                </button>
+                <button class="call-btn feedback" onclick="testCall('feedback')">
+                    💬 Feedback Call
+                </button>
+                <button class="call-btn cancel" onclick="testCall('cancel')">
+                    ❌ Cancellation Notice
+                </button>
+            </div>
+            
+            <div id="output" class="output" style="display: none;"></div>
+        </div>
+        
+        <div class="test-card">
+            <h2>🌐 ZegoCloud Interface</h2>
+            <p>This simulates the actual call interface that would appear:</p>
+            
+            <div id="zego-interface" class="zego-interface" style="display: none;">
+                <div id="call-status" class="call-status">📞 Initializing call...</div>
+                <div id="message-display" class="message-display"></div>
+                
+                <div style="margin-top: 15px;">
+                    <button onclick="simulateAnswer()" style="background: #28a745; color: white; padding: 10px 20px; border: none; border-radius: 5px; margin: 5px;">
+                        📞 Answer Call
+                    </button>
+                    <button onclick="simulateHangup()" style="background: #dc3545; color: white; padding: 10px 20px; border: none; border-radius: 5px; margin: 5px;">
+                        📞 End Call
+                    </button>
+                </div>
+                
+                <div style="margin-top: 15px;">
+                    <audio id="tts-audio" style="width: 100%; display: none;"></audio>
+                    <div id="tts-controls" style="margin-top: 10px;">
+                        <button onclick="playTTS()" style="background: #17a2b8; color: white; padding: 8px 16px; border: none; border-radius: 4px;">
+                            🔊 Play AI Message
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="test-card">
+            <h2>📋 Call Logs</h2>
+            <div id="call-logs" style="max-height: 300px; overflow-y: auto;"></div>
+        </div>
+    </div>
+    
+    <script>
+        let currentCallData = null;
+        
+        // AI Messages for different call types
+        const AI_MESSAGES = {
+            'arrival': "Hello! Your WeRide driver has arrived at your pickup location. Please come out and look for your driver. Have a safe ride!",
+            'safety': "This is WeRide AI safety monitoring. We're checking on your ride. If everything is fine, please press 1. If you need help, press 2.",
+            'feedback': "Thank you for using WeRide! How was your ride experience today? Please rate from 1 to 5 stars. 5 being excellent.",
+            'cancel': "Your WeRide booking has been cancelled. We apologize for any inconvenience. You can book a new ride anytime."
+        };
+        
+        async function testCall(callType) {
+            const phone = document.getElementById('phoneNumber').value;
+            const output = document.getElementById('output');
+            const zegoInterface = document.getElementById('zego-interface');
+            
+            if (!phone) {
+                alert('Please enter a phone number');
+                return;
+            }
+            
+            // Show output
+            output.style.display = 'block';
+            output.innerHTML = `🔄 Initiating ${callType} call to ${phone}...`;
+            
+            try {
+                // Make the actual API call
+                const formData = new FormData();
+                formData.append('phone', phone);
+                
+                const response = await fetch(`/${callType}`, {
+                    method: 'POST',
+                    body: formData
+                });
+                
+                const result = await response.text();
+                
+                // Update output
+                output.innerHTML += `<br>✅ API Response: ${result}`;
+                
+                // Show ZegoCloud interface simulation
+                showZegoInterface(callType, phone);
+                
+                // Log the call
+                addCallLog(phone, callType, 'success', AI_MESSAGES[callType]);
+                
+            } catch (error) {
+                output.innerHTML += `<br>❌ Error: ${error.message}`;
+                addCallLog(phone, callType, 'error', error.message);
+            }
+        }
+        
+        function showZegoInterface(callType, phone) {
+            const zegoInterface = document.getElementById('zego-interface');
+            const callStatus = document.getElementById('call-status');
+            const messageDisplay = document.getElementById('message-display');
+            
+            zegoInterface.style.display = 'block';
+            zegoInterface.className = 'zego-interface';
+            
+            callStatus.innerHTML = `📞 Calling ${phone} - ${callType.toUpperCase()}`;
+            messageDisplay.innerHTML = `<strong>AI Message:</strong><br>${AI_MESSAGES[callType]}`;
+            
+            currentCallData = {
+                phone: phone,
+                type: callType,
+                message: AI_MESSAGES[callType],
+                startTime: new Date()
+            };
+            
+            // Simulate call connection after 2 seconds
+            setTimeout(() => {
+                callStatus.innerHTML = `🔊 Connected - Playing AI Message`;
+                zegoInterface.className = 'zego-interface live-call';
+                playTTS();
+            }, 2000);
+        }
+        
+        function simulateAnswer() {
+            if (currentCallData) {
+                document.getElementById('call-status').innerHTML = `✅ Call Connected - AI Message Playing`;
+                playTTS();
+            }
+        }
+        
+        function simulateHangup() {
+            const zegoInterface = document.getElementById('zego-interface');
+            zegoInterface.style.display = 'none';
+            
+            if (currentCallData) {
+                addCallLog(currentCallData.phone, 'call_ended', 'success', 'Call ended successfully');
+                currentCallData = null;
+            }
+        }
+        
+        function playTTS() {
+            if (currentCallData && 'speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(currentCallData.message);
+                utterance.rate = 0.8;
+                utterance.pitch = 1.0;
+                utterance.volume = 0.8;
+                
+                utterance.onstart = () => {
+                    document.getElementById('call-status').innerHTML = `🔊 AI Message Playing...`;
+                };
+                
+                utterance.onend = () => {
+                    document.getElementById('call-status').innerHTML = `✅ AI Message Completed`;
+                };
+                
+                speechSynthesis.speak(utterance);
+            }
+        }
+        
+        function addCallLog(phone, type, status, message) {
+            const callLogs = document.getElementById('call-logs');
+            const logEntry = document.createElement('div');
+            logEntry.style.cssText = `
+                background: white; 
+                padding: 10px; 
+                margin: 5px 0; 
+                border-radius: 5px; 
+                border-left: 4px solid ${status === 'success' ? '#28a745' : '#dc3545'};
+                box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+            `;
+            
+            logEntry.innerHTML = `
+                <strong>${phone}</strong> - ${type.toUpperCase()}<br>
+                <small>Status: ${status} | ${message}<br>
+                Time: ${new Date().toLocaleTimeString()}</small>
+            `;
+            
+            callLogs.insertBefore(logEntry, callLogs.firstChild);
+            
+            // Keep only last 10 entries
+            while (callLogs.children.length > 10) {
+                callLogs.removeChild(callLogs.lastChild);
+            }
+        }
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            addCallLog('System', 'initialization', 'success', 'ZegoCloud AI Caller Test Interface Ready');
+        });
+    </script>
+</body>
+</html>

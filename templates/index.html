@@ -272,6 +272,7 @@
             <nav class="nav-links">
                 <a href="/"><i class="fas fa-home"></i> Dashboard</a>
                 <a href="/book"><i class="fas fa-plus-circle"></i> Book Ride</a>
+                <a href="/zego-webcall"><i class="fas fa-video"></i> ZEGO Web Calls</a>
                 <a href="#logs"><i class="fas fa-list"></i> Call Logs</a>
             </nav>
         </div>
@@ -281,8 +282,8 @@
         <div class="hero">
             <h1><i class="fas fa-phone-alt"></i> WeRide AI Caller</h1>
             <p>Advanced AI-powered voice calling system for ride-sharing automation</p>
-            <div class="status-badge {{ 'status-connected' if twilio_status == 'Connected' else 'status-demo' }}">
-                {{ twilio_status }}
+            <div class="status-badge {{ 'status-connected' if voice_system_status == 'Connected' else 'status-demo' }}">
+                {{ voice_system_status }}
             </div>
         </div>
 
@@ -337,6 +338,17 @@
                 <p>Create a new ride booking with automated confirmation calls.</p>
                 <a href="/book" class="btn btn-primary">
                     <i class="fas fa-plus"></i> New Booking
+                </a>
+            </div>
+
+            <div class="action-card">
+                <h3><i class="fas fa-video"></i> ZEGOCLOUD Web Calling</h3>
+                <p>Free web-based voice calling system for AI caller functionality.</p>
+                <a href="/zego-webcall" class="btn btn-success">
+                    <i class="fas fa-play"></i> Launch Web Caller
+                </a>
+                <a href="/webrtc-calling" class="btn btn-primary">
+                    <i class="fas fa-cog"></i> Basic WebRTC
                 </a>
             </div>
         </div>

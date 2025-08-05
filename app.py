@@ -2,8 +2,17 @@ from flask import Flask, request, Response, render_template, jsonify, session, r
 from flask_sqlalchemy import SQLAlchemy
 import os
 from datetime import datetime
-from twilio.rest import Client
-from twilio.twiml.voice_response import VoiceResponse, Gather, Say
+import pyttsx3
+from flask_socketio import SocketIO, emit
+import base64
+import hashlib
+import time
+import hmac
+import threading
+import io
+import wave
+from gtts import gTTS
+import pygame
 import json
 import random
 from dotenv import load_dotenv
@@ -25,23 +34,32 @@ app.secret_key = os.environ.get('SECRET_KEY', 'weride-ai-caller-secret-2024')
 app.config['SQLALCHEMY_DATABASE_URI'] = os.getenv('SQLALCHEMY_DATABASE_URI', 'sqlite:///weride.db')
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-# Twilio Configuration
-TWILIO_ACCOUNT_SID = os.getenv('TWILIO_ACCOUNT_SID')
-TWILIO_AUTH_TOKEN = os.getenv('TWILIO_AUTH_TOKEN')
-TWILIO_PHONE_NUMBER = os.getenv('TWILIO_PHONE_NUMBER')
-RECEIVER_NUMBER = os.getenv('RECEIVER_NUMBER')
+# Zegocloud Configuration
+ZEGO_APP_ID = 691709048
+ZEGO_SERVER_SECRET = 'd3ea93aaa4ad0912d5f6681d3ec3d04'
 NGROK_BASE = os.getenv('NGROK_BASE', 'https://your-domain.vercel.app')
 
-# Initialize Twilio client
-twilio_client = None
-if TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN:
-    try:
-        twilio_client = Client(TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN)
-        print("✅ Twilio client initialized successfully")
-    except Exception as e:
-        print(f"⚠️  Twilio initialization error: {e}")
-else:
-    print("⚠️  Twilio credentials not found - running in demo mode")
+# Initialize SocketIO for real-time communication
+socketio = SocketIO(app, cors_allowed_origins="*")
+
+# Initialize free TTS systems
+tts_engine = None
+try:
+    tts_engine = pyttsx3.init()
+    # Configure TTS voice settings
+    voices = tts_engine.getProperty('voices')
+    if voices:
+        # Try to set female voice
+        for voice in voices:
+            if 'female' in voice.name.lower() or 'zira' in voice.name.lower():
+                tts_engine.setProperty('voice', voice.id)
+                break
+    tts_engine.setProperty('rate', 150)  # Speed
+    tts_engine.setProperty('volume', 0.9)  # Volume
+    print("✅ Free TTS engine initialized successfully")
+except Exception as e:
+    print(f"⚠️  TTS initialization error: {e}")
+    print("Running without TTS functionality")
 
 # In-memory storage for demo (replace with your database)
 active_calls = {}
@@ -118,7 +136,7 @@ def dashboard():
     return render_template('index.html', 
                          total_calls=len(call_logs),
                          active_rides=len(ride_bookings),
-                         twilio_status='Connected' if twilio_client else 'Demo Mode')
+                         calling_status='Free Voice System' if tts_engine else 'Demo Mode')
 
 # ─────────── BOOKING PAGE ───────────
 @app.route("/book")
@@ -129,6 +147,16 @@ def book_ride():
 def real_book_ride():
     """Enhanced booking page with InDrive-like features"""
     return render_template('real_book.html')
+
+@app.route("/webrtc-calling")
+def webrtc_calling():
+    """WebRTC calling interface with free voice system"""
+    return render_template('webrtc_calling.html')
+
+@app.route("/zego-webcall")
+def zego_webcall():
+    """ZEGOCLOUD web calling interface for AI caller"""
+    return render_template('zego_webcall.html')
 
 @app.route("/book", methods=["POST"])
 def book_ride_post():
@@ -211,47 +239,135 @@ def voice_feedback():
 </Response>"""
     return Response(resp, mimetype='text/xml')
 
+# ─────────── FREE TTS AND VOICE FUNCTIONS ───────────
+def generate_voice_file(message, filename):
+    """Generate voice file using free TTS"""
+    try:
+        if tts_engine:
+            # Use pyttsx3 for offline TTS
+            tts_engine.save_to_file(message, filename)
+            tts_engine.runAndWait()
+            return True
+        else:
+            # Fallback to gTTS (requires internet)
+            tts = gTTS(text=message, lang='en', slow=False)
+            tts.save(filename)
+            return True
+    except Exception as e:
+        print(f"❌ Error generating voice file: {e}")
+        return False
+
+def play_voice_message(message):
+    """Play voice message locally using free TTS"""
+    try:
+        if tts_engine:
+            tts_engine.say(message)
+            tts_engine.runAndWait()
+        else:
+            # Create temporary file and play
+            temp_file = f"temp_voice_{int(time.time())}.mp3"
+            if generate_voice_file(message, temp_file):
+                pygame.mixer.init()
+                pygame.mixer.music.load(temp_file)
+                pygame.mixer.music.play()
+                while pygame.mixer.music.get_busy():
+                    time.sleep(0.1)
+                os.remove(temp_file)
+    except Exception as e:
+        print(f"❌ Error playing voice message: {e}")
+
+def generate_zego_token(user_id, room_id):
+    """Generate Zegocloud token for WebRTC calling"""
+    try:
+        # Token generation for Zegocloud
+        timestamp = int(time.time())
+        payload = {
+            'app_id': ZEGO_APP_ID,
+            'user_id': user_id,
+            'room_id': room_id,
+            'timestamp': timestamp
+        }
+        
+        # Create token using HMAC-SHA256
+        token_data = json.dumps(payload, separators=(',', ':'))
+        signature = hmac.new(
+            ZEGO_SERVER_SECRET.encode('utf-8'),
+            token_data.encode('utf-8'),
+            hashlib.sha256
+        ).hexdigest()
+        
+        token = base64.b64encode(f"{token_data}.{signature}".encode()).decode()
+        return token
+    except Exception as e:
+        print(f"❌ Error generating Zego token: {e}")
+        return None
+
 # ─────────── CORE AI CALLER FUNCTIONS ───────────
 def make_ai_call(phone_number, call_type, context=None):
-    """Make an AI voice call using Twilio"""
-    if not twilio_client:
-        print(f"📱 DEMO: Would call {phone_number} with {call_type} message")
-        # Log the demo call
-        call_logs.append({
-            'id': len(call_logs) + 1,
-            'phone': phone_number,
-            'type': call_type,
-            'status': 'demo',
-            'timestamp': datetime.now().isoformat(),
-            'context': context
-        })
-        return False
+    """Make an AI voice call using free WebRTC and TTS"""
+    print(f"📱 Initiating AI call to {phone_number} with {call_type} message")
     
     try:
         # Select AI response based on call type
-        message = random.choice(AI_RESPONSES.get(call_type, AI_RESPONSES['booking']))
+        message_template = random.choice(AI_RESPONSES.get(call_type, AI_RESPONSES['booking_confirmed']))
         
-        # Create call using Twilio
-        call = twilio_client.calls.create(
-            to=phone_number,
-            from_=TWILIO_PHONE_NUMBER,
-            url=f"{NGROK_BASE}/twiml/{call_type}",
-            method='POST'
-        )
+        # Format message with context if available
+        if context:
+            try:
+                message = message_template.format(**context)
+            except KeyError:
+                message = message_template
+        else:
+            message = message_template
         
-        # Log the call
-        call_logs.append({
-            'id': len(call_logs) + 1,
-            'phone': phone_number,
-            'type': call_type,
-            'status': 'initiated',
-            'call_sid': call.sid,
-            'timestamp': datetime.now().isoformat(),
-            'context': context
-        })
+        # Generate unique call ID and room ID
+        call_id = f"call_{int(time.time())}_{random.randint(1000, 9999)}"
+        room_id = f"room_{phone_number.replace('+', '')}_{int(time.time())}"
         
-        print(f"📞 AI call initiated to {phone_number} - SID: {call.sid}")
-        return True
+        # Generate Zegocloud token
+        token = generate_zego_token(phone_number, room_id)
+        
+        if token:
+            # Store call information for WebRTC connection
+            active_calls[call_id] = {
+                'phone': phone_number,
+                'room_id': room_id,
+                'token': token,
+                'message': message,
+                'type': call_type,
+                'status': 'initiated',
+                'timestamp': datetime.now().isoformat()
+            }
+            
+            # Emit call event to frontend via SocketIO
+            socketio.emit('incoming_call', {
+                'call_id': call_id,
+                'phone': phone_number,
+                'room_id': room_id,
+                'token': token,
+                'message': message,
+                'type': call_type
+            })
+            
+            # For demo: play the message locally
+            threading.Thread(target=play_voice_message, args=(message,)).start()
+            
+            # Log the call
+            call_logs.append({
+                'id': len(call_logs) + 1,
+                'phone': phone_number,
+                'type': call_type,
+                'status': 'initiated',
+                'call_id': call_id,
+                'timestamp': datetime.now().isoformat(),
+                'context': context,
+                'message': message
+            })
+            
+            print(f"📞 Free AI call initiated to {phone_number} - Call ID: {call_id}")
+            return True
+        else:
+            raise Exception("Failed to generate Zegocloud token")
         
     except Exception as e:
         print(f"❌ Error making call to {phone_number}: {e}")
@@ -573,7 +689,9 @@ def api_trigger_call():
         return jsonify({'success': False, 'error': 'Phone and type are required'}), 400
     
     try:
-        if call_type == 'arrival':
+        if call_type == 'booking':
+            result = make_ai_call(phone, 'booking', {'trigger': 'manual'})
+        elif call_type == 'arrival':
             result = make_ai_call(phone, 'arrival', {'trigger': 'manual'})
         elif call_type == 'safety':
             result = make_ai_call(phone, 'safety', {'trigger': 'manual'})
@@ -865,48 +983,73 @@ def get_online_drivers():
     return jsonify({'drivers': drivers_data})
 
 # ─────────── DASHBOARD WITH REAL DATA ───────────
+@app.route("/test")
+def test_page():
+    """Simple test page to verify server is working"""
+    return render_template('test.html')
+
 @app.route("/dashboard")
 def real_dashboard():
     """Dashboard showing real ride statistics"""
-    total_rides = Ride.query.count()
-    active_rides = Ride.query.filter(Ride.status.in_(['pending', 'accepted', 'arrived', 'in_progress'])).count()
-    total_drivers = User.query.filter_by(user_type='driver').count()
-    online_drivers = db.session.query(Driver).filter_by(is_online=True).count()
-    
-    recent_rides = Ride.query.order_by(Ride.requested_at.desc()).limit(10).all()
-    
-    return render_template('dashboard.html',
-                         total_rides=total_rides,
-                         active_rides=active_rides,
-                         total_drivers=total_drivers,
-                         online_drivers=online_drivers,
-                         recent_rides=recent_rides,
-                         twilio_status='Connected' if twilio_client else 'Demo Mode')
+    try:
+        total_rides = Ride.query.count()
+        active_rides = Ride.query.filter(Ride.status.in_(['pending', 'accepted', 'arrived', 'in_progress'])).count()
+        total_drivers = User.query.filter_by(user_type='driver').count()
+        online_drivers = db.session.query(Driver).filter_by(is_online=True).count()
+        
+        recent_rides = Ride.query.order_by(Ride.requested_at.desc()).limit(10).all()
+        
+        return render_template('dashboard.html',
+                             total_rides=total_rides,
+                             active_rides=active_rides,
+                             total_drivers=total_drivers,
+                             online_drivers=online_drivers,
+                             recent_rides=recent_rides,
+                             calling_status='Free Voice System' if tts_engine else 'Demo Mode')
+    except Exception as e:
+        print(f"Dashboard error: {e}")
+        return f"Dashboard Error: {e}. Try the test page: <a href='/test'>http://localhost:5000/test</a>"
 
 # ─────────── TRIGGER ROUTES ───────────
 @app.route("/arrival", methods=["POST"])
 def arrival_trigger():
     phone = request.form['phone']
-    on_driver_arrival(phone)
-    return "✅ Arrival call triggered"
+    result = on_driver_arrival(phone)
+    
+    if result == "success":
+        return "✅ Driver Arrival Call Successful - Voice Message Played!"
+    else:
+        return "⚠️ Driver Arrival Call Triggered - Voice Output May Have Issues"
 
 @app.route("/cancel", methods=["POST"])
 def cancel_trigger():
     phone = request.form['phone']
-    on_ride_cancelled(phone)
-    return "✅ Cancellation SMS sent"
+    result = on_ride_cancelled(phone)
+    
+    if result == "success":
+        return "✅ Cancellation Notice Successful - Voice Message Played!"
+    else:
+        return "⚠️ Cancellation Notice Sent - Voice Output May Have Issues"
 
 @app.route("/safety", methods=["POST"])
 def safety_trigger():
     phone = request.form['phone']
-    on_safety_issue(phone)
-    return "📞 Safety alert call triggered"
+    result = on_safety_issue(phone)
+    
+    if result == "success":
+        return "✅ Safety Alert Call Successful - Voice Message Played!"
+    else:
+        return "⚠️ Safety Alert Triggered - Voice Output May Have Issues"
 
 @app.route("/feedback", methods=["POST"])
 def feedback_trigger():
     phone = request.form['phone']
-    on_feedback_request(phone)
-    return "📞 Feedback call sent"
+    result = on_feedback_request(phone)
+    
+    if result == "success":
+        return "✅ Feedback Call Successful - Voice Message Played!"
+    else:
+        return "⚠️ Feedback Call Triggered - Voice Output May Have Issues"
 
 # ─────────── DATABASE INITIALIZATION ───────────
 def create_tables():
@@ -917,4 +1060,4 @@ def create_tables():
 
 # ─────────── FLASK RUN ───────────
 if __name__ == "__main__":
-    app.run(debug=True)
+    socketio.run(app, debug=True, host='0.0.0.0', port=5001)

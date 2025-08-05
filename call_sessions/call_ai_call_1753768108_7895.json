@@ -1,0 +1,9 @@
+{
+  "call_id": "ai_call_1753768108_7895",
+  "room_id": "room_923295029168_1753768108",
+  "phone": "+923295029168",
+  "message": "Hello! Your WeRide driver has arrived at your pickup location. Please come out and look for your driver. Have a safe ride!",
+  "call_type": "arrival",
+  "timestamp": "2025-07-29T10:48:28.548185",
+  "status": "initiated"
+}

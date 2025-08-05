@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeRide AI Caller - Free Voice System</title>
+    <style>
+        body { 
+            font-family: Arial, sans-serif; 
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            margin: 0; 
+            padding: 20px; 
+        }
+        .container { 
+            max-width: 800px; 
+            margin: 0 auto; 
+            background: white; 
+            border-radius: 15px; 
+            padding: 30px; 
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        .header { 
+            text-align: center; 
+            margin-bottom: 30px; 
+        }
+        .call-interface {
+            display: none;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+        .call-interface.active {
+            display: block;
+        }
+        .call-controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-top: 20px;
+        }
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: #007bff; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn:hover { transform: translateY(-2px); box-shadow: 0 5px 15px rgba(0,0,0,0.2); }
+        .status {
+            text-align: center;
+            padding: 15px;
+            border-radius: 8px;
+            margin: 15px 0;
+        }
+        .status.info { background: #d4edda; color: #155724; }
+        .status.warning { background: #fff3cd; color: #856404; }
+        .demo-controls {
+            background: #e9ecef;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        .form-control {
+            width: 100%;
+            padding: 10px;
+            border: 1px solid #ddd;
+            border-radius: 5px;
+            font-size: 16px;
+        }
+        .call-log {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        .call-entry {
+            background: white;
+            padding: 10px;
+            border-radius: 5px;
+            margin-bottom: 10px;
+            border-left: 4px solid #007bff;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🚗 WeRide AI Caller</h1>
+            <p>Free Voice Calling System with Zegocloud & TTS</p>
+        </div>
+
+        <div class="status info">
+            <strong>✅ Free Voice System Active</strong><br>
+            Using pyttsx3 for text-to-speech and Zegocloud for WebRTC calling
+        </div>
+
+        <!-- Demo Call Interface -->
+        <div class="demo-controls">
+            <h3>📞 Test AI Calling System</h3>
+            <form id="call-form">
+                <div class="form-group">
+                    <label>Phone Number:</label>
+                    <input type="text" id="phone" class="form-control" placeholder="+1234567890" value="+1234567890">
+                </div>
+                <div class="form-group">
+                    <label>Call Type:</label>
+                    <select id="call-type" class="form-control">
+                        <option value="booking_confirmed">Booking Confirmation</option>
+                        <option value="driver_assigned">Driver Assigned</option>
+                        <option value="driver_arrived">Driver Arrived</option>
+                        <option value="safety_check">Safety Check</option>
+                        <option value="ride_completed">Ride Completed</option>
+                        <option value="feedback_request">Feedback Request</option>
+                    </select>
+                </div>
+                <div class="call-controls">
+                    <button type="submit" class="btn btn-primary">📞 Make AI Call</button>
+                    <button type="button" id="play-local" class="btn btn-success">🔊 Play Local TTS</button>
+                </div>
+            </form>
+        </div>
+
+        <!-- Active Call Interface -->
+        <div id="call-interface" class="call-interface">
+            <h3>📞 Active Call</h3>
+            <div id="call-status" class="status info">
+                Connecting...
+            </div>
+            <div class="call-controls">
+                <button id="answer-call" class="btn btn-success">📞 Answer</button>
+                <button id="end-call" class="btn btn-danger">📞 End Call</button>
+            </div>
+        </div>
+
+        <!-- Call Logs -->
+        <div class="call-log">
+            <h3>📋 Recent Calls</h3>
+            <div id="call-logs">
+                <div class="call-entry">
+                    <strong>Demo Call Entry</strong><br>
+                    <small>Type: booking_confirmed | Status: demo | Time: Just now</small>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <script>
+        // Initialize Socket.IO connection
+        const socket = io();
+        
+        // DOM elements
+        const callForm = document.getElementById('call-form');
+        const callInterface = document.getElementById('call-interface');
+        const callStatus = document.getElementById('call-status');
+        const callLogs = document.getElementById('call-logs');
+        const playLocalBtn = document.getElementById('play-local');
+
+        // Current call state
+        let currentCall = null;
+
+        // Handle form submission
+        callForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const phone = document.getElementById('phone').value;
+            const callType = document.getElementById('call-type').value;
+            
+            if (!phone) {
+                alert('Please enter a phone number');
+                return;
+            }
+
+            try {
+                const response = await fetch('/api/trigger-call', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        phone: phone,
+                        type: callType
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    addCallLog(phone, callType, 'initiated', 'Call initiated successfully');
+                } else {
+                    addCallLog(phone, callType, 'failed', result.error || 'Call failed');
+                }
+            } catch (error) {
+                console.error('Error making call:', error);
+                addCallLog(phone, callType, 'failed', 'Network error');
+            }
+        });
+
+        // Play local TTS demo
+        playLocalBtn.addEventListener('click', () => {
+            const callType = document.getElementById('call-type').value;
+            const messages = {
+                'booking_confirmed': 'Hello! This is WeRide AI assistant. Your ride has been successfully booked.',
+                'driver_assigned': 'Good news! Your driver has accepted your ride request.',
+                'driver_arrived': 'Your WeRide driver has arrived at your pickup location!',
+                'safety_check': 'This is WeRide AI safety monitoring. Are you okay?',
+                'ride_completed': 'Your WeRide journey is complete! Thank you for riding with us.',
+                'feedback_request': 'Hi! WeRide AI here for your ride feedback.'
+            };
+
+            const message = messages[callType] || 'Hello from WeRide AI Assistant.';
+            
+            // Use browser's speech synthesis as demo
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(message);
+                utterance.rate = 0.8;
+                utterance.pitch = 1.0;
+                speechSynthesis.speak(utterance);
+                
+                addCallLog('Local Demo', callType, 'played', 'TTS message played locally');
+            } else {
+                alert('Speech synthesis not supported in this browser');
+            }
+        });
+
+        // Socket.IO event handlers
+        socket.on('incoming_call', (callData) => {
+            console.log('Incoming call:', callData);
+            currentCall = callData;
+            
+            // Show call interface
+            callInterface.classList.add('active');
+            callStatus.innerHTML = `
+                <strong>Incoming Call from ${callData.phone}</strong><br>
+                Type: ${callData.type}<br>
+                Room ID: ${callData.room_id}
+            `;
+            
+            addCallLog(callData.phone, callData.type, 'incoming', 'Call received via WebRTC');
+        });
+
+        // Call control handlers
+        document.getElementById('answer-call').addEventListener('click', () => {
+            if (currentCall) {
+                callStatus.innerHTML = `
+                    <strong>Call Connected</strong><br>
+                    Playing message: ${currentCall.message}
+                `;
+                
+                // Play the AI message using browser TTS
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(currentCall.message);
+                    utterance.rate = 0.8;
+                    speechSynthesis.speak(utterance);
+                }
+                
+                addCallLog(currentCall.phone, currentCall.type, 'answered', 'Call answered and message played');
+            }
+        });
+
+        document.getElementById('end-call').addEventListener('click', () => {
+            if (currentCall) {
+                callInterface.classList.remove('active');
+                addCallLog(currentCall.phone, currentCall.type, 'ended', 'Call ended');
+                currentCall = null;
+            }
+        });
+
+        // Add call log entry
+        function addCallLog(phone, type, status, message) {
+            const logEntry = document.createElement('div');
+            logEntry.className = 'call-entry';
+            logEntry.innerHTML = `
+                <strong>${phone}</strong> - ${type}<br>
+                <small>Status: ${status} | ${message} | ${new Date().toLocaleTimeString()}</small>
+            `;
+            
+            callLogs.insertBefore(logEntry, callLogs.firstChild);
+            
+            // Keep only last 10 entries
+            while (callLogs.children.length > 10) {
+                callLogs.removeChild(callLogs.lastChild);
+            }
+        }
+
+        // Initialize with demo data
+        addCallLog('Demo System', 'system', 'ready', 'Free voice calling system initialized');
+    </script>
+</body>
+</html>

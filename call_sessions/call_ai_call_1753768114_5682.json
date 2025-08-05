@@ -1,0 +1,9 @@
+{
+  "call_id": "ai_call_1753768114_5682",
+  "room_id": "room_923295029168_1753768114",
+  "phone": "+923295029168",
+  "message": "This is WeRide AI safety monitoring. We're checking on your ride. If everything is fine, please press 1. If you need help, press 2.",
+  "call_type": "safety",
+  "timestamp": "2025-07-29T10:48:34.166122",
+  "status": "initiated"
+}

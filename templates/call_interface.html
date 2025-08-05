@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeRide AI Call - {{ ride_id }}</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            color: white;
+        }
+
+        .call-container {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(20px);
+            border-radius: 20px;
+            padding: 40px;
+            text-align: center;
+            max-width: 500px;
+            width: 90%;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.3);
+        }
+
+        .call-header {
+            margin-bottom: 30px;
+        }
+
+        .call-header h1 {
+            font-size: 28px;
+            margin-bottom: 10px;
+            color: #fff;
+        }
+
+        .call-status {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+
+        .status-indicator {
+            display: inline-block;
+            width: 12px;
+            height: 12px;
+            border-radius: 50%;
+            background-color: #4CAF50;
+            margin-right: 10px;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.5; }
+            100% { opacity: 1; }
+        }
+
+        .call-avatar {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            margin: 0 auto 20px;
+            font-size: 30px;
+            color: white;
+        }
+
+        .ai-message {
+            background: rgba(255, 255, 255, 0.15);
+            border-radius: 12px;
+            padding: 20px;
+            margin: 15px 0;
+            font-size: 16px;
+            line-height: 1.6;
+            text-align: left;
+            border-left: 4px solid #4CAF50;
+        }
+
+        .control-buttons {
+            margin-top: 30px;
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .control-btn {
+            padding: 12px 20px;
+            border: none;
+            border-radius: 25px;
+            font-size: 14px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 120px;
+            justify-content: center;
+        }
+
+        .answer-btn {
+            background: linear-gradient(45deg, #4CAF50, #45a049);
+            color: white;
+        }
+
+        .end-btn {
+            background: linear-gradient(45deg, #f44336, #d32f2f);
+            color: white;
+        }
+
+        .mute-btn {
+            background: linear-gradient(45deg, #ff9800, #f57c00);
+            color: white;
+        }
+
+        .control-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .feedback-section {
+            margin-top: 25px;
+            display: none;
+        }
+
+        .feedback-buttons {
+            display: flex;
+            gap: 10px;
+            justify-content: center;
+            flex-wrap: wrap;
+            margin-top: 15px;
+        }
+
+        .feedback-btn {
+            padding: 10px 15px;
+            background: rgba(255, 255, 255, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.3);
+            border-radius: 20px;
+            color: white;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-size: 13px;
+        }
+
+        .feedback-btn:hover, .feedback-btn.selected {
+            background: #4CAF50;
+            border-color: #4CAF50;
+        }
+
+        .connection-status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 8px 15px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+        }
+
+        .connected {
+            background: rgba(76, 175, 80, 0.2);
+            color: #4CAF50;
+            border: 1px solid #4CAF50;
+        }
+
+        .disconnected {
+            background: rgba(244, 67, 54, 0.2);
+            color: #f44336;
+            border: 1px solid #f44336;
+        }
+
+        .audio-controls {
+            margin-top: 20px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 15px;
+        }
+
+        .volume-control {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .volume-slider {
+            width: 100px;
+            height: 5px;
+            border-radius: 5px;
+            background: rgba(255, 255, 255, 0.3);
+            outline: none;
+            -webkit-appearance: none;
+        }
+
+        .volume-slider::-webkit-slider-thumb {
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: #4CAF50;
+            cursor: pointer;
+        }
+
+        .call-info {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 10px;
+            padding: 15px;
+            margin: 20px 0;
+            font-size: 14px;
+            text-align: left;
+        }
+
+        .call-info h4 {
+            color: #4CAF50;
+            margin-bottom: 8px;
+        }
+
+        @media (max-width: 600px) {
+            .call-container {
+                padding: 30px 20px;
+                margin: 20px;
+            }
+            
+            .control-buttons {
+                flex-direction: column;
+                align-items: center;
+            }
+            
+            .control-btn {
+                width: 100%;
+                max-width: 200px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="connection-status" id="connectionStatus">
+        <span class="disconnected">Connecting...</span>
+    </div>
+
+    <div class="call-container">
+        <div class="call-header">
+            <div class="call-avatar">
+                <i class="fas fa-robot"></i>
+            </div>
+            <h1>WeRide AI Assistant</h1>
+            <p>Ride ID: <strong>{{ ride_id }}</strong></p>
+        </div>
+
+        <div class="call-status">
+            <span class="status-indicator"></span>
+            <span id="callStatusText">Incoming AI Call...</span>
+        </div>
+
+        <div class="call-info">
+            <h4><i class="fas fa-info-circle"></i> Call Information</h4>
+            <p><strong>Call Type:</strong> <span id="callType">{{ call_type | capitalize }}</span></p>
+            <p><strong>Time:</strong> <span id="callTime"></span></p>
+        </div>
+
+        <div id="aiMessageContainer">
+            <!-- AI messages will be populated here -->
+        </div>
+
+        <div class="control-buttons">
+            <button class="control-btn answer-btn" id="answerBtn">
+                <i class="fas fa-phone"></i>
+                Answer Call
+            </button>
+            <button class="control-btn mute-btn" id="muteBtn" style="display: none;">
+                <i class="fas fa-volume-up"></i>
+                Mute
+            </button>
+            <button class="control-btn end-btn" id="endBtn" style="display: none;">
+                <i class="fas fa-phone-slash"></i>
+                End Call
+            </button>
+        </div>
+
+        <div class="audio-controls" id="audioControls" style="display: none;">
+            <div class="volume-control">
+                <i class="fas fa-volume-down"></i>
+                <input type="range" class="volume-slider" id="volumeSlider" min="0" max="100" value="80">
+                <i class="fas fa-volume-up"></i>
+            </div>
+        </div>
+
+        <div class="feedback-section" id="feedbackSection">
+            <h4>Please provide your feedback:</h4>
+            <div class="feedback-buttons">
+                <button class="feedback-btn" data-rating="5">Excellent</button>
+                <button class="feedback-btn" data-rating="4">Good</button>
+                <button class="feedback-btn" data-rating="3">Average</button>
+                <button class="feedback-btn" data-rating="2">Poor</button>
+                <button class="feedback-btn" data-rating="1">Very Poor</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdn.socket.io/4.5.4/socket.io.min.js"></script>
+    <script>
+        class WeRideAICaller {
+            constructor() {
+                this.socket = null;
+                this.callActive = false;
+                this.isMuted = false;
+                this.rideId = '{{ ride_id }}';
+                this.callType = '{{ call_type }}';
+                this.speechSynthesis = window.speechSynthesis;
+                
+                this.initializeElements();
+                this.connectSocket();
+                this.setupEventListeners();
+                this.updateCallTime();
+            }
+
+            initializeElements() {
+                this.statusEl = document.getElementById('connectionStatus');
+                this.callStatusEl = document.getElementById('callStatusText');
+                this.messageContainer = document.getElementById('aiMessageContainer');
+                this.answerBtn = document.getElementById('answerBtn');
+                this.muteBtn = document.getElementById('muteBtn');
+                this.endBtn = document.getElementById('endBtn');
+                this.audioControls = document.getElementById('audioControls');
+                this.feedbackSection = document.getElementById('feedbackSection');
+                this.volumeSlider = document.getElementById('volumeSlider');
+                this.callTimeEl = document.getElementById('callTime');
+            }
+
+            connectSocket() {
+                this.socket = io();
+                
+                this.socket.on('connect', () => {
+                    console.log('Connected to AI caller server');
+                    this.updateConnectionStatus(true);
+                    this.socket.emit('join_call', { ride_id: this.rideId });
+                });
+
+                this.socket.on('disconnect', () => {
+                    console.log('Disconnected from server');
+                    this.updateConnectionStatus(false);
+                });
+
+                this.socket.on('ai_call_message', (data) => {
+                    this.handleAIMessage(data);
+                });
+
+                this.socket.on('call_ended', (data) => {
+                    this.handleCallEnd(data);
+                });
+
+                this.socket.on('request_feedback', () => {
+                    this.showFeedbackSection();
+                });
+            }
+
+            setupEventListeners() {
+                this.answerBtn.addEventListener('click', () => this.answerCall());
+                this.endBtn.addEventListener('click', () => this.endCall());
+                this.muteBtn.addEventListener('click', () => this.toggleMute());
+                this.volumeSlider.addEventListener('input', (e) => this.adjustVolume(e.target.value));
+
+                // Feedback buttons
+                document.querySelectorAll('.feedback-btn').forEach(btn => {
+                    btn.addEventListener('click', (e) => this.submitFeedback(e.target.dataset.rating));
+                });
+
+                // Handle page visibility change
+                document.addEventListener('visibilitychange', () => {
+                    if (document.hidden && this.callActive) {
+                        this.showNotification('WeRide AI Call is active');
+                    }
+                });
+            }
+
+            answerCall() {
+                this.callActive = true;
+                this.callStatusEl.textContent = 'Call Active - AI Speaking...';
+                
+                this.answerBtn.style.display = 'none';
+                this.muteBtn.style.display = 'inline-flex';
+                this.endBtn.style.display = 'inline-flex';
+                this.audioControls.style.display = 'flex';
+
+                // Notify server that call was answered
+                this.socket.emit('call_answered', { ride_id: this.rideId });
+
+                // Request AI to start speaking
+                this.requestAIMessage();
+            }
+
+            endCall() {
+                this.callActive = false;
+                this.callStatusEl.textContent = 'Call Ended';
+                
+                this.stopCurrentSpeech();
+                this.socket.emit('call_ended', { ride_id: this.rideId });
+                
+                // Reset UI
+                this.resetCallInterface();
+            }
+
+            toggleMute() {
+                this.isMuted = !this.isMuted;
+                
+                if (this.isMuted) {
+                    this.stopCurrentSpeech();
+                    this.muteBtn.innerHTML = '<i class="fas fa-volume-mute"></i> Unmute';
+                    this.callStatusEl.textContent = 'Call Muted';
+                } else {
+                    this.muteBtn.innerHTML = '<i class="fas fa-volume-up"></i> Mute';
+                    this.callStatusEl.textContent = 'Call Active - AI Speaking...';
+                }
+            }
+
+            handleAIMessage(data) {
+                console.log('Received AI message:', data);
+                
+                // Add message to UI
+                this.addMessageToUI(data.message, data.call_type);
+                
+                // Speak the message if not muted
+                if (!this.isMuted && this.callActive) {
+                    this.speakMessage(data.message);
+                }
+
+                // Update call status
+                this.callStatusEl.textContent = `AI: ${data.call_type.charAt(0).toUpperCase() + data.call_type.slice(1)} Update`;
+            }
+
+            addMessageToUI(message, type) {
+                const messageEl = document.createElement('div');
+                messageEl.className = 'ai-message';
+                messageEl.innerHTML = `
+                    <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                        <i class="fas fa-robot" style="margin-right: 8px; color: #4CAF50;"></i>
+                        <strong>WeRide AI (${type.charAt(0).toUpperCase() + type.slice(1)})</strong>
+                        <span style="margin-left: auto; font-size: 12px; opacity: 0.7;">${new Date().toLocaleTimeString()}</span>
+                    </div>
+                    <p>${message}</p>
+                `;
+                
+                this.messageContainer.appendChild(messageEl);
+                this.messageContainer.scrollTop = this.messageContainer.scrollHeight;
+            }
+
+            speakMessage(message) {
+                // Stop any current speech
+                this.stopCurrentSpeech();
+                
+                const utterance = new SpeechSynthesisUtterance(message);
+                utterance.rate = 0.9;
+                utterance.pitch = 1.0;
+                utterance.volume = this.volumeSlider.value / 100;
+                
+                // Try to use a pleasant voice
+                const voices = this.speechSynthesis.getVoices();
+                const preferredVoice = voices.find(voice => 
+                    voice.name.includes('Samantha') || 
+                    voice.name.includes('Karen') || 
+                    voice.name.includes('Female')
+                );
+                
+                if (preferredVoice) {
+                    utterance.voice = preferredVoice;
+                }
+
+                utterance.onstart = () => {
+                    this.callStatusEl.textContent = 'AI Speaking...';
+                };
+
+                utterance.onend = () => {
+                    if (this.callActive) {
+                        this.callStatusEl.textContent = 'Call Active - Waiting...';
+                    }
+                };
+
+                this.speechSynthesis.speak(utterance);
+            }
+
+            stopCurrentSpeech() {
+                if (this.speechSynthesis.speaking) {
+                    this.speechSynthesis.cancel();
+                }
+            }
+
+            adjustVolume(volume) {
+                // Volume will be applied to next speech synthesis
+                console.log('Volume adjusted to:', volume);
+            }
+
+            requestAIMessage() {
+                // Request appropriate AI message based on call type
+                this.socket.emit('request_ai_message', {
+                    ride_id: this.rideId,
+                    call_type: this.callType
+                });
+            }
+
+            showFeedbackSection() {
+                this.feedbackSection.style.display = 'block';
+                this.callStatusEl.textContent = 'Please provide feedback';
+            }
+
+            submitFeedback(rating) {
+                // Mark selected feedback
+                document.querySelectorAll('.feedback-btn').forEach(btn => {
+                    btn.classList.remove('selected');
+                });
+                event.target.classList.add('selected');
+
+                // Send feedback to server
+                this.socket.emit('submit_feedback', {
+                    ride_id: this.rideId,
+                    rating: parseInt(rating),
+                    call_type: this.callType
+                });
+
+                // Show thank you message
+                this.addMessageToUI(`Thank you for your ${this.getRatingText(rating)} feedback!`, 'feedback');
+                
+                // Auto-end call after feedback
+                setTimeout(() => this.endCall(), 3000);
+            }
+
+            getRatingText(rating) {
+                const ratings = {
+                    5: 'excellent',
+                    4: 'good', 
+                    3: 'average',
+                    2: 'poor',
+                    1: 'very poor'
+                };
+                return ratings[rating] || 'unknown';
+            }
+
+            handleCallEnd(data) {
+                this.callActive = false;
+                this.addMessageToUI('Call ended. Thank you for using WeRide!', 'system');
+                this.resetCallInterface();
+            }
+
+            resetCallInterface() {
+                this.answerBtn.style.display = 'inline-flex';
+                this.muteBtn.style.display = 'none';
+                this.endBtn.style.display = 'none';
+                this.audioControls.style.display = 'none';
+                
+                this.answerBtn.innerHTML = '<i class="fas fa-phone"></i> New Call';
+                this.callStatusEl.textContent = 'Call Ended';
+            }
+
+            updateConnectionStatus(connected) {
+                const statusSpan = this.statusEl.querySelector('span');
+                if (connected) {
+                    statusSpan.className = 'connected';
+                    statusSpan.textContent = 'Connected';
+                } else {
+                    statusSpan.className = 'disconnected';
+                    statusSpan.textContent = 'Disconnected';
+                }
+            }
+
+            updateCallTime() {
+                this.callTimeEl.textContent = new Date().toLocaleString();
+                setInterval(() => {
+                    this.callTimeEl.textContent = new Date().toLocaleString();
+                }, 1000);
+            }
+
+            showNotification(message) {
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    new Notification('WeRide AI Call', {
+                        body: message,
+                        icon: '/static/favicon.ico'
+                    });
+                }
+            }
+        }
+
+        // Initialize the AI caller when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            // Request notification permission
+            if ('Notification' in window && Notification.permission === 'default') {
+                Notification.requestPermission();
+            }
+
+            // Initialize AI caller
+            new WeRideAICaller();
+        });
+
+        // Handle page refresh/close
+        window.addEventListener('beforeunload', (e) => {
+            if (window.aiCaller && window.aiCaller.callActive) {
+                e.preventDefault();
+                e.returnValue = 'You have an active AI call. Are you sure you want to leave?';
+            }
+        });
+    </script>
+</body>
+</html>

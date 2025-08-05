@@ -1,0 +1,676 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WeRide AI - ZEGOCLOUD Web Caller</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .header {
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            text-align: center;
+            color: white;
+            box-shadow: 0 2px 20px rgba(0,0,0,0.1);
+        }
+        
+        .header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+        
+        .header p {
+            font-size: 1.2em;
+            opacity: 0.9;
+        }
+        
+        .main-container {
+            flex: 1;
+            display: flex;
+            gap: 20px;
+            padding: 20px;
+            max-width: 1400px;
+            margin: 0 auto;
+            width: 100%;
+        }
+        
+        .left-panel, .right-panel {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
+        }
+        
+        .left-panel {
+            flex: 2;
+        }
+        
+        .right-panel {
+            flex: 1;
+        }
+        
+        .card {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .card h3 {
+            color: #333;
+            margin-bottom: 15px;
+            font-size: 1.3em;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        .form-group label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+            color: #555;
+        }
+        
+        .form-control {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e9ecef;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        .form-control:focus {
+            outline: none;
+            border-color: #007bff;
+            box-shadow: 0 0 0 3px rgba(0,123,255,0.1);
+        }
+        
+        .btn {
+            padding: 12px 25px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: all 0.3s;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+        }
+        
+        .btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+        }
+        
+        .btn-primary { background: #007bff; color: white; }
+        .btn-success { background: #28a745; color: white; }
+        .btn-danger { background: #dc3545; color: white; }
+        .btn-warning { background: #ffc107; color: #212529; }
+        .btn-info { background: #17a2b8; color: white; }
+        
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+        
+        .status-indicator {
+            padding: 10px 15px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-weight: 600;
+        }
+        
+        .status-online { background: #d4edda; color: #155724; }
+        .status-calling { background: #fff3cd; color: #856404; }
+        .status-connected { background: #d1ecf1; color: #0c5460; }
+        .status-offline { background: #f8d7da; color: #721c24; }
+        
+        .call-interface {
+            display: none;
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            border: 2px solid #28a745;
+        }
+        
+        .call-interface.active {
+            display: block;
+            animation: slideIn 0.3s ease-out;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-20px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .call-log {
+            max-height: 400px;
+            overflow-y: auto;
+            border: 1px solid #e9ecef;
+            border-radius: 8px;
+            padding: 10px;
+        }
+        
+        .call-entry {
+            background: white;
+            padding: 12px;
+            border-radius: 6px;
+            margin-bottom: 10px;
+            border-left: 4px solid #007bff;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        
+        .call-entry.success { border-left-color: #28a745; }
+        .call-entry.warning { border-left-color: #ffc107; }
+        .call-entry.danger { border-left-color: #dc3545; }
+        
+        .zego-status {
+            background: linear-gradient(45deg, #667eea, #764ba2);
+            color: white;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            text-align: center;
+        }
+        
+        .online-users {
+            background: #e8f5e8;
+            border-radius: 8px;
+            padding: 15px;
+            margin-top: 15px;
+        }
+        
+        .user-item {
+            background: white;
+            padding: 10px;
+            border-radius: 6px;
+            margin-bottom: 8px;
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        
+        .audio-controls {
+            background: #fff;
+            border-radius: 10px;
+            padding: 15px;
+            margin-top: 15px;
+            border: 1px solid #e9ecef;
+        }
+        
+        .volume-control {
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        #remoteAudio, #localAudio {
+            width: 100%;
+            border-radius: 8px;
+            margin-top: 10px;
+        }
+        
+        .connection-info {
+            font-size: 0.9em;
+            color: #666;
+            background: #f8f9fa;
+            padding: 10px;
+            border-radius: 6px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>🚗 WeRide AI - ZEGOCLOUD Web Caller</h1>
+        <p>Free Web-Based Voice Calling for Ride Management</p>
+    </div>
+    
+    <div class="main-container">
+        <!-- Left Panel: Main Controls -->
+        <div class="left-panel">
+            <!-- ZEGO Status -->
+            <div class="zego-status">
+                <h3>📡 ZEGOCLOUD Status</h3>
+                <div id="zego-status">Initializing...</div>
+                <div class="connection-info">
+                    <strong>App ID:</strong> 691709048<br>
+                    <strong>Mode:</strong> Web Calling (Free)
+                </div>
+            </div>
+            
+            <!-- Call Controls -->
+            <div class="card">
+                <h3>📞 Make AI Call</h3>
+                <form id="call-form">
+                    <div class="form-group">
+                        <label>Target User ID (Web User):</label>
+                        <input type="text" id="target-user" class="form-control" 
+                               placeholder="Enter user ID for web call" value="passenger_001">
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>Call Type:</label>
+                        <select id="call-type" class="form-control">
+                            <option value="booking_confirmed">🎫 Booking Confirmation</option>
+                            <option value="driver_assigned">👨‍💼 Driver Assigned</option>
+                            <option value="driver_arrived">🚗 Driver Arrived</option>
+                            <option value="safety_check">🛡️ Safety Check</option>
+                            <option value="ride_completed">✅ Ride Completed</option>
+                            <option value="feedback_request">📝 Feedback Request</option>
+                        </select>
+                    </div>
+                    
+                    <div class="form-group">
+                        <label>AI Message Preview:</label>
+                        <textarea id="message-preview" class="form-control" rows="3" readonly></textarea>
+                    </div>
+                    
+                    <div class="btn-group">
+                        <button type="submit" class="btn btn-primary">📞 Start Web Call</button>
+                        <button type="button" id="test-tts" class="btn btn-success">🔊 Test TTS</button>
+                        <button type="button" id="join-room" class="btn btn-info">🏠 Join Room</button>
+                    </div>
+                </form>
+            </div>
+            
+            <!-- Active Call Interface -->
+            <div id="call-interface" class="call-interface">
+                <h3>📞 Active Call</h3>
+                <div id="call-status" class="status-indicator status-calling">
+                    Connecting to call...
+                </div>
+                
+                <div class="audio-controls">
+                    <h4>🎵 Audio Controls</h4>
+                    <div class="btn-group">
+                        <button id="mute-btn" class="btn btn-warning">🔇 Mute</button>
+                        <button id="speaker-btn" class="btn btn-info">🔊 Speaker</button>
+                        <button id="end-call-btn" class="btn btn-danger">📞 End Call</button>
+                    </div>
+                    
+                    <div>
+                        <label>Volume:</label>
+                        <input type="range" id="volume-control" class="volume-control" 
+                               min="0" max="100" value="80">
+                    </div>
+                </div>
+                
+                <!-- Audio Elements -->
+                <audio id="remoteAudio" controls autoplay></audio>
+                <audio id="localAudio" controls muted></audio>
+            </div>
+        </div>
+        
+        <!-- Right Panel: Status & Logs -->
+        <div class="right-panel">
+            <!-- Connection Status -->
+            <div class="card">
+                <h3>🔗 Connection Status</h3>
+                <div id="connection-status" class="status-indicator status-offline">
+                    Not Connected
+                </div>
+                <div id="room-info" class="connection-info">
+                    No active room
+                </div>
+            </div>
+            
+            <!-- Online Users -->
+            <div class="card">
+                <h3>👥 Online Users</h3>
+                <div id="online-users" class="online-users">
+                    <div class="user-item">
+                        <span>🤖 AI Caller System</span>
+                        <span class="badge">Online</span>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- Call Logs -->
+            <div class="card">
+                <h3>📋 Call History</h3>
+                <div id="call-logs" class="call-log">
+                    <!-- Call logs will be populated here -->
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- ZEGOCLOUD SDK -->
+    <script src="https://unpkg.com/zego-express-engine-webrtc@2.21.0/index.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    
+    <script>
+        // ZEGOCLOUD Configuration
+        const ZEGO_APP_ID = 691709048;
+        const ZEGO_SERVER_SECRET = 'd3ea93aaa4ad0912d5f6681d3ec3d04';
+        
+        // Initialize variables
+        let zg = null;
+        let localStream = null;
+        let currentRoom = null;
+        let currentCall = null;
+        let socket = null;
+        
+        // DOM Elements
+        const zegoStatus = document.getElementById('zego-status');
+        const connectionStatus = document.getElementById('connection-status');
+        const roomInfo = document.getElementById('room-info');
+        const onlineUsers = document.getElementById('online-users');
+        const callLogs = document.getElementById('call-logs');
+        const callInterface = document.getElementById('call-interface');
+        const callStatus = document.getElementById('call-status');
+        const messagePreview = document.getElementById('message-preview');
+        
+        // AI Response templates
+        const AI_MESSAGES = {
+            'booking_confirmed': 'Hello! This is WeRide AI assistant. Your ride has been successfully booked. We will call you when a driver accepts your request.',
+            'driver_assigned': 'Good news! A driver has accepted your ride request. They will reach you shortly.',
+            'driver_arrived': 'Your WeRide driver has arrived at your pickup location! Please come out when ready.',
+            'safety_check': 'This is WeRide AI safety monitoring. Are you okay? Please respond if you need assistance.',
+            'ride_completed': 'Your WeRide journey is complete! Thank you for riding with us.',
+            'feedback_request': 'Hi! WeRide AI here for your ride feedback. How was your experience today?'
+        };
+        
+        // Initialize ZEGOCLOUD
+        async function initZEGO() {
+            try {
+                // Initialize ZEGO Express Engine
+                zg = new ZegoExpressEngine(ZEGO_APP_ID, 'wss://webliveroom-api.zego.im/ws');
+                
+                // Set up event listeners
+                zg.on('roomStateUpdate', (roomID, state, errorCode, extendedData) => {
+                    console.log('Room state update:', state);
+                    updateConnectionStatus(state === 'CONNECTED' ? 'Connected' : 'Disconnected');
+                });
+                
+                zg.on('remoteStreamAdd', (roomID, streamList) => {
+                    console.log('Remote stream added:', streamList);
+                    streamList.forEach(stream => {
+                        playRemoteStream(stream);
+                    });
+                });
+                
+                zg.on('remoteStreamRemove', (roomID, streamList) => {
+                    console.log('Remote stream removed:', streamList);
+                });
+                
+                zegoStatus.innerHTML = '✅ ZEGOCLOUD Initialized Successfully';
+                addCallLog('System', 'initialization', 'success', 'ZEGOCLOUD engine ready');
+                
+            } catch (error) {
+                console.error('ZEGO initialization error:', error);
+                zegoStatus.innerHTML = '❌ ZEGOCLOUD Initialization Failed';
+                addCallLog('System', 'initialization', 'error', error.message);
+            }
+        }
+        
+        // Generate ZEGO Token (simplified for demo)
+        function generateToken(userID, roomID) {
+            // In production, this should be generated on your server
+            const timestamp = Math.floor(Date.now() / 1000);
+            const payload = {
+                app_id: ZEGO_APP_ID,
+                user_id: userID,
+                room_id: roomID,
+                timestamp: timestamp
+            };
+            
+            // For demo purposes, we'll use a simple token
+            return btoa(JSON.stringify(payload));
+        }
+        
+        // Join Room
+        async function joinRoom(roomID, userID) {
+            try {
+                if (!zg) {
+                    throw new Error('ZEGO not initialized');
+                }
+                
+                const token = generateToken(userID, roomID);
+                
+                const result = await zg.loginRoom(roomID, token, {
+                    userID: userID,
+                    userName: userID
+                });
+                
+                if (result) {
+                    currentRoom = roomID;
+                    updateRoomInfo(roomID, userID);
+                    addCallLog(userID, 'room_join', 'success', `Joined room ${roomID}`);
+                    
+                    // Create and publish local stream
+                    await createLocalStream();
+                }
+                
+            } catch (error) {
+                console.error('Join room error:', error);
+                addCallLog(userID, 'room_join', 'error', error.message);
+            }
+        }
+        
+        // Create Local Stream
+        async function createLocalStream() {
+            try {
+                localStream = await zg.createStream({
+                    camera: {
+                        audio: true,
+                        video: false // Audio only for voice calls
+                    }
+                });
+                
+                // Play local stream
+                const localAudio = document.getElementById('localAudio');
+                localAudio.srcObject = localStream;
+                
+                // Publish stream
+                const streamID = 'ai_caller_' + Date.now();
+                await zg.startPublishingStream(streamID, localStream);
+                
+                addCallLog('Local', 'stream_create', 'success', 'Audio stream created and published');
+                
+            } catch (error) {
+                console.error('Create stream error:', error);
+                addCallLog('Local', 'stream_create', 'error', error.message);
+            }
+        }
+        
+        // Play Remote Stream
+        async function playRemoteStream(stream) {
+            try {
+                const remoteStream = await zg.startPlayingStream(stream.streamID);
+                const remoteAudio = document.getElementById('remoteAudio');
+                remoteAudio.srcObject = remoteStream;
+                
+                addCallLog('Remote', 'stream_play', 'success', `Playing stream ${stream.streamID}`);
+                
+            } catch (error) {
+                console.error('Play remote stream error:', error);
+                addCallLog('Remote', 'stream_play', 'error', error.message);
+            }
+        }
+        
+        // Make AI Call
+        async function makeAICall(targetUser, callType) {
+            try {
+                const roomID = `weride_call_${Date.now()}`;
+                const userID = 'ai_caller_system';
+                
+                // Join room first
+                await joinRoom(roomID, userID);
+                
+                // Show call interface
+                callInterface.classList.add('active');
+                callStatus.innerHTML = `📞 Calling ${targetUser} - ${callType}`;
+                callStatus.className = 'status-indicator status-calling';
+                
+                // Get AI message
+                const message = AI_MESSAGES[callType];
+                
+                // Simulate call connection
+                setTimeout(() => {
+                    callStatus.innerHTML = `✅ Connected - Playing AI Message`;
+                    callStatus.className = 'status-indicator status-connected';
+                    
+                    // Play AI message using browser TTS
+                    playAIMessage(message);
+                    
+                    addCallLog(targetUser, callType, 'connected', 'AI call connected successfully');
+                }, 2000);
+                
+                currentCall = {
+                    roomID: roomID,
+                    targetUser: targetUser,
+                    type: callType,
+                    message: message
+                };
+                
+            } catch (error) {
+                console.error('Make AI call error:', error);
+                addCallLog(targetUser, callType, 'error', error.message);
+            }
+        }
+        
+        // Play AI Message using TTS
+        function playAIMessage(message) {
+            if ('speechSynthesis' in window) {
+                const utterance = new SpeechSynthesisUtterance(message);
+                utterance.rate = 0.8;
+                utterance.pitch = 1.0;
+                utterance.volume = document.getElementById('volume-control').value / 100;
+                
+                utterance.onend = () => {
+                    addCallLog('AI TTS', 'message_complete', 'success', 'AI message delivered');
+                };
+                
+                speechSynthesis.speak(utterance);
+            }
+        }
+        
+        // Update UI Functions
+        function updateConnectionStatus(status) {
+            connectionStatus.textContent = status;
+            connectionStatus.className = `status-indicator ${
+                status === 'Connected' ? 'status-online' : 'status-offline'
+            }`;
+        }
+        
+        function updateRoomInfo(roomID, userID) {
+            roomInfo.innerHTML = `
+                <strong>Room:</strong> ${roomID}<br>
+                <strong>User:</strong> ${userID}
+            `;
+        }
+        
+        function addCallLog(user, type, status, message) {
+            const logEntry = document.createElement('div');
+            logEntry.className = `call-entry ${status}`;
+            logEntry.innerHTML = `
+                <strong>${user}</strong> - ${type}<br>
+                <small>Status: ${status} | ${message}<br>
+                Time: ${new Date().toLocaleTimeString()}</small>
+            `;
+            
+            callLogs.insertBefore(logEntry, callLogs.firstChild);
+            
+            // Keep only last 20 entries
+            while (callLogs.children.length > 20) {
+                callLogs.removeChild(callLogs.lastChild);
+            }
+        }
+        
+        // Event Listeners
+        document.getElementById('call-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const targetUser = document.getElementById('target-user').value;
+            const callType = document.getElementById('call-type').value;
+            
+            if (!targetUser) {
+                alert('Please enter a target user ID');
+                return;
+            }
+            
+            await makeAICall(targetUser, callType);
+        });
+        
+        document.getElementById('test-tts').addEventListener('click', () => {
+            const callType = document.getElementById('call-type').value;
+            const message = AI_MESSAGES[callType];
+            playAIMessage(message);
+            addCallLog('Test', callType, 'success', 'TTS test completed');
+        });
+        
+        document.getElementById('join-room').addEventListener('click', async () => {
+            const roomID = `weride_room_${Date.now()}`;
+            const userID = 'ai_caller_' + Date.now();
+            await joinRoom(roomID, userID);
+        });
+        
+        document.getElementById('end-call-btn').addEventListener('click', () => {
+            if (currentCall) {
+                callInterface.classList.remove('active');
+                
+                // Leave room
+                if (zg && currentRoom) {
+                    zg.logoutRoom(currentRoom);
+                    currentRoom = null;
+                }
+                
+                addCallLog(currentCall.targetUser, 'call_end', 'success', 'Call ended');
+                currentCall = null;
+            }
+        });
+        
+        document.getElementById('mute-btn').addEventListener('click', () => {
+            if (localStream) {
+                const audioTracks = localStream.getAudioTracks();
+                audioTracks.forEach(track => {
+                    track.enabled = !track.enabled;
+                });
+                
+                const btn = document.getElementById('mute-btn');
+                btn.textContent = audioTracks[0].enabled ? '🔇 Mute' : '🔊 Unmute';
+            }
+        });
+        
+        // Update message preview
+        document.getElementById('call-type').addEventListener('change', (e) => {
+            messagePreview.value = AI_MESSAGES[e.target.value];
+        });
+        
+        // Initialize app
+        document.addEventListener('DOMContentLoaded', () => {
+            initZEGO();
+            messagePreview.value = AI_MESSAGES['booking_confirmed'];
+            addCallLog('System', 'startup', 'success', 'WeRide AI Caller initialized');
+        });
+        
+        // Initialize Socket.IO for backend communication
+        socket = io();
+        socket.on('incoming_call', (callData) => {
+            console.log('Backend call trigger:', callData);
+            makeAICall(callData.phone, callData.type);
+        });
+    </script>
+</body>
+</html>

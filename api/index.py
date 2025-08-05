@@ -1,4 +1,4 @@
-from app import app
+from working_dashboard import app
 
 # This is the entry point for Vercel serverless functions
 app = app
